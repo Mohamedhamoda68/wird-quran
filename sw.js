@@ -1,10 +1,10 @@
 /* وِرد — عامل الخدمة: تطبيق يعمل دون اتصال بعد أول تحميل */
 var VERSION = 'wird-v1';
 var SHELL = [
-  './', './index.html', './assets/app.css?v=1', './assets/app.js?v=1',
-  './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'
+  './', './index.html', './app.css?v=1', './app.js?v=1',
+  './manifest.webmanifest', './icon-192.png', './icon-512.png'
 ];
-var DATA = ['./data/quran.json', './data/hadith.json'];
+var DATA = ['./quran.json', './hadith.json'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(
