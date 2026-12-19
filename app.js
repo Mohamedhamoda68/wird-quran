@@ -1402,18 +1402,7 @@
         W.save(); render();
       });
     });
-    $('#btn-start').addEventListener('click', function () {
-      W.openSheet('ابدأ الحفظ من', 'اختر الآية التي يبدأ منها حفظك الجديد؛ المراجعة تبقى من المحفوظ فقط.', [
-        { label: 'اختيار من المصحف', onClick: function () { location.hash = '#/mushaf'; W.toast('افتح السورة واضغط الآية ثم «ابدأ الحفظ من هذه الآية»'); } },
-        { label: 'من أول المصحف (الفاتحة ١)', onClick: function () {
-            W.state.settings.startAt = null;
-            var k = W.dateKey();
-            if (W.state.days[k]) delete W.state.days[k].plan;
-            W.save(); W.toast('عاد الحفظ من أول المصحف'); render();
-          } },
-        { label: 'إغلاق' }
-      ]);
-    });
+    $('#btn-start').addEventListener('click', openStartPicker);
 
     $('#btn-reset').addEventListener('click', function () {
       W.openSheet('تصفير البيانات', 'سيُحذف سجل الحفظ والسلسلة من هذا الجهاز. لا يمكن التراجع.', [
@@ -1426,6 +1415,92 @@
         }
       ]);
     });
+  }
+
+  /* ---------------- اختيار موضع البداية (داخل الشيت) ---------------- */
+
+  function openStartPicker() {
+    var body = h('<div></div>');
+    var query = '';
+
+    function applyStart(s, i) {
+      var su = W.surahByN(s);
+      W.state.settings.startAt = { s: s, i: i };
+      var k = W.dateKey();
+      if (W.state.days[k]) delete W.state.days[k].plan;
+      W.save();
+      W.closeSheet();
+      W.toast('صار الحفظ يبدأ من ' + su.name + ' ' + arNum(i));
+      render();
+    }
+
+    function surahStep() {
+      body.innerHTML = '';
+      var search = h('<div class="search" style="margin-bottom:var(--s3)">' +
+        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+        '<input type="search" inputmode="search" placeholder="ابحث باسم السورة أو رقمها" aria-label="بحث السور"></div>');
+      body.appendChild(search);
+      var listWrap = h('<div class="list" style="max-height:48vh;overflow:auto;-webkit-overflow-scrolling:touch"></div>');
+      body.appendChild(listWrap);
+      var inp = $('input', search);
+      inp.value = query;
+      inp.addEventListener('input', function () { query = inp.value; paint(); });
+      function paint() {
+        listWrap.innerHTML = '';
+        var nq = W.normAr(query).trim();
+        var rows = W.DB.quran.surahs.filter(function (su) {
+          if (!nq) return true;
+          return W.normAr(su.name).indexOf(nq) > -1 || String(su.n) === nq ||
+            W.normAr(su.en || '').toLowerCase().indexOf(query.trim().toLowerCase()) > -1;
+        });
+        if (!rows.length) {
+          listWrap.appendChild(h('<div class="empty"><strong>لا نتائج</strong>جرّب اسمًا آخر أو رقم السورة.</div>'));
+          return;
+        }
+        rows.forEach(function (su) {
+          var row = h('<div class="listrow" role="button" tabindex="0"><span class="listrow__num">' + arNum(su.n) + '</span>' +
+            '<div class="listrow__body"><p class="listrow__title">' + esc(su.name) + '</p>' +
+            '<p class="listrow__meta">' + arNum(su.ayahs.length) + ' آية · الجزء ' + arNum(W.juzOf(su.n, 1)) + '</p></div>' +
+            '<span class="listrow__tail">\u2039</span></div>');
+          row.addEventListener('click', function () { ayahStep(su.n); });
+          listWrap.appendChild(row);
+        });
+      }
+      paint();
+      setTimeout(function () { try { inp.focus({ preventScroll: true }); } catch (e) {} }, 80);
+    }
+
+    function ayahStep(s) {
+      var su = W.surahByN(s);
+      body.innerHTML = '';
+      var head = h('<div style="display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s3)">' +
+        '<button type="button" class="btn btn--ghost btn--sm" id="sp-back">رجوع</button>' +
+        '<div style="flex:1 1 auto;min-width:0"><p style="margin:0;font-weight:700">' + esc(su.name) + '</p>' +
+        '<p class="listrow__meta" style="margin:0">' + arNum(su.ayahs.length) + ' آية · اختر رقم الآية</p></div></div>');
+      body.appendChild(head);
+      $('#sp-back', head).addEventListener('click', surahStep);
+      var grid = h('<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px;max-height:48vh;overflow:auto;padding:2px"></div>');
+      su.ayahs.forEach(function (a, idx) {
+        var i = idx + 1;
+        var mem = W.isMem(s, i);
+        var b = h('<button type="button" class="btn btn--soft btn--sm" style="justify-content:center;min-height:44px;' +
+          (mem ? 'box-shadow:inset 0 0 0 2px var(--gold);color:var(--gold)' : '') + '">' + arNum(i) + '</button>');
+        b.addEventListener('click', function () { applyStart(s, i); });
+        grid.appendChild(b);
+      });
+      body.appendChild(grid);
+    }
+
+    surahStep();
+    W.openSheet('ابدأ الحفظ من', 'اختر السورة ثم رقم الآية. الآيات ذات الإطار الذهبي محفوظة عندك، والمراجعة تبقى من المحفوظ فقط.', [
+      { label: 'من أول المصحف (الفاتحة ١)', onClick: function () {
+          W.state.settings.startAt = null;
+          var k = W.dateKey();
+          if (W.state.days[k]) delete W.state.days[k].plan;
+          W.save(); W.toast('عاد الحفظ من أول المصحف'); render();
+        } },
+      { label: 'إغلاق' }
+    ], { node: body });
   }
 
   /* ---------------- حول ---------------- */
