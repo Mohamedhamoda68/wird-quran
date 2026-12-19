@@ -348,8 +348,8 @@
   /* ---------------- data loading ---------------- */
 
   function loadData() {
-    var q = fetch('data/quran.json', { cache: 'force-cache' }).then(function (r) { return r.json(); });
-    var hd = fetch('data/hadith.json', { cache: 'force-cache' }).then(function (r) { return r.json(); });
+    var q = fetch('quran.json', { cache: 'force-cache' }).then(function (r) { return r.json(); });
+    var hd = fetch('hadith.json', { cache: 'force-cache' }).then(function (r) { return r.json(); });
     return Promise.all([q, hd]).then(function (res) {
       DB.quran = res[0];
       DB.hadith = res[1];
