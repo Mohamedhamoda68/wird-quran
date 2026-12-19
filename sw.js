@@ -1,7 +1,7 @@
 /* وِرد — عامل الخدمة: تطبيق يعمل دون اتصال بعد أول تحميل */
-var VERSION = 'wird-v1';
+var VERSION = 'wird-v2';
 var SHELL = [
-  './', './index.html', './app.css?v=1', './app.js?v=1',
+  './', './index.html', './app.css?v=2', './app.js?v=2',
   './manifest.webmanifest', './icon-192.png', './icon-512.png'
 ];
 var DATA = ['./quran.json', './hadith.json'];
