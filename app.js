@@ -1016,17 +1016,19 @@
       '<span class="surah-sep__meta">' + (su.place === 'makkah' ? 'مكية' : 'مدنية') + ' · ' + arNum(ayahCount) + ' آية</span></div>');
   }
 
-  function renderCards(container, list, selKeys) {
-    var lastS = null;
+  function renderCards(container, list, selKeys, opts) {
+    opts = opts || {};
+    var lastS = null, first = true;
     list.forEach(function (pt) {
       if (pt.s !== lastS) {
         var su = W.surahByN(pt.s);
-        container.appendChild(surahHeaderEl(su, su.ayahs.length));
+        if (!(first && opts.skipHeader)) container.appendChild(surahHeaderEl(su, su.ayahs.length));
         if (pt.i === 1 && su.bismillah) {
           container.appendChild(h('<p class="basmala">' + esc(W.basmala()) + '</p>'));
         }
         lastS = pt.s;
       }
+      first = false;
       var card = ayahCardEl(pt.s, pt.i, { sel: selKeys });
       if (card) container.appendChild(card);
     });
@@ -1058,7 +1060,7 @@
       wireAyahs(body, su.n, selKeys);
     } else {
       body = h('<div class="stack stack--sm"></div>');
-      renderCards(body, su.ayahs.map(function (a) { return { s: su.n, i: a.i }; }), selKeys);
+      renderCards(body, su.ayahs.map(function (a) { return { s: su.n, i: a.i }; }), selKeys, { skipHeader: true });
     }
     root.appendChild(body);
     root.appendChild(h('<p class="tiny center">النص: Quran.com API v4 — رسم عثماني · <a href="#/about" style="color:var(--brand)">حول التطبيق</a></p>'));
