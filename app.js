@@ -64,7 +64,7 @@
     return {
       v: 2,
       created: new Date().toISOString(),
-      settings: { newPerDay: 5, reviewCount: 12, hideMode: false, fontScale: 0, readMode: 'cards' },
+      settings: { newPerDay: 5, reviewCount: 12, hideMode: false, fontScale: 0, readMode: 'cards', startAt: null },
       mem: [],                   // ["1:1", ...]
       days: {},                  // "YYYY-MM-DD": { mandatory: ts, slots: {i: ts}, note }
       bookmarks: { ayahs: [], hadiths: [] },
@@ -144,14 +144,15 @@
     return { s: last.n, i: last.ayahs.length };
   }
   function frontier() {
-    // أول آية غير محفوظة بترتيب المصحف
-    for (var x = 0; x < DB.quran.surahs.length; x++) {
-      var su = DB.quran.surahs[x];
-      for (var i = 1; i <= su.ayahs.length; i++) {
-        if (!isMem(su.n, i)) return { s: su.n, i: i };
-      }
+    // أول آية غير محفوظة ابتداءً من موضع البداية الذي اختاره المستخدم
+    var st = state.settings.startAt;
+    var from = st ? globalIndex(st.s, st.i) : 1;
+    for (var g = from; g <= totalAyahs(); g++) {
+      var p = posFromGlobal(g);
+      if (!p) break;
+      if (!isMem(p.s, p.i)) return p;
     }
-    return null; // ختم القرآن
+    return null; // ختم ما بدأ منه
   }
   function totalAyahs() { return DB.quran.meta.ayahCount; }
   function nextAyahs(start, count) {
@@ -168,6 +169,32 @@
     var out = [], g = globalIndex(end.s, end.i) - 1;
     for (var k = 0; k < count && g - k >= 1; k++) out.unshift(posFromGlobal(g - k));
     return out;
+  }
+  var GIDX = null;
+  function gIndex(s, i) {
+    if (!GIDX) {
+      GIDX = {}; var g = 0;
+      DB.quran.surahs.forEach(function (su) {
+        su.ayahs.forEach(function (a) { GIDX[su.n + ':' + a.i] = ++g; });
+      });
+    }
+    return GIDX[s + ':' + i] || 0;
+  }
+  function reviewBefore(f, count) {
+    // المراجعة دائمًا من المحفوظ: الأقرب إلى موضع الحفظ، وإن لم يوجد فآخر ما حفظ
+    var mem = state.mem.map(function (k) {
+      var a = k.split(':');
+      return { s: +a[0], i: +a[1] };
+    });
+    if (!mem.length) return [];
+    var fg = globalIndex(f.s, f.i);
+    var before = mem.filter(function (p) { return gIndex(p.s, p.i) < fg; })
+      .sort(function (a, b) { return gIndex(b.s, b.i) - gIndex(a.s, a.i); })
+      .slice(0, count)
+      .reverse();
+    if (before.length) return before;
+    return mem.sort(function (a, b) { return gIndex(b.s, b.i) - gIndex(a.s, a.i); })
+      .slice(0, count).reverse();
   }
   function memorizedSurahs() {
     var seen = {};
@@ -220,7 +247,7 @@
     if (!f) { plan.complete = true; return plan; }
 
     plan.fresh = nextAyahs(f, newCount);
-    plan.review = prevAyahs(f, state.settings.reviewCount);
+    plan.review = reviewBefore(f, state.settings.reviewCount);
 
     // مراجعة قديمة متجددة: سورة محفوظة تدور مع الأيام
     var memSurahs = memorizedSurahs();
@@ -369,7 +396,7 @@
     save: save, loadState: loadState, todayRec: todayRec, isUnlocked: isUnlocked,
     memSet: memSet, isMem: isMem, setMem: setMem, markRange: markRange,
     surahByN: surahByN, basmala: basmala, ayahOf: ayahOf, globalIndex: globalIndex, posFromGlobal: posFromGlobal,
-    frontier: frontier, totalAyahs: totalAyahs, nextAyahs: nextAyahs, prevAyahs: prevAyahs,
+    frontier: frontier, reviewBefore: reviewBefore, totalAyahs: totalAyahs, nextAyahs: nextAyahs, prevAyahs: prevAyahs,
     memorizedSurahs: memorizedSurahs, surahMemCount: surahMemCount, juzComplete: juzComplete,
     ayahsOfJuz: ayahsOfJuz, juzOf: juzOf, pageOf: pageOf, ayahsOfPage: ayahsOfPage, juzBounds: juzBounds,
     SLOT_DEFS: SLOT_DEFS, dailyPlan: dailyPlan, slotTarget: slotTarget, refLabel: refLabel,
@@ -985,6 +1012,17 @@
       }
     });
     items.push({
+      label: 'ابدأ الحفظ من هذه الآية',
+      onClick: function () {
+        W.state.settings.startAt = { s: s, i: i };
+        var k = W.dateKey();
+        if (W.state.days[k]) delete W.state.days[k].plan;
+        W.save();
+        W.toast('صار الحفظ يبدأ من ' + su.name + ' ' + arNum(i));
+        render();
+      }
+    });
+    items.push({
       label: 'هذه آخر موضع قراءة',
       onClick: function () { W.state.lastRead = { s: s, i: i }; W.save(); W.toast('حُفظ موضع القراءة'); }
     });
@@ -1332,6 +1370,12 @@
         return '<button data-n="' + n + '" class="' + (W.state.settings.reviewCount === n ? 'on' : '') + '">' + arNum(n) + '</button>';
       }).join('') + '</div>' +
       '<div class="divider"></div>' +
+      '<div class="row row--between"><div class="grow"><p class="card__title" style="font-size:var(--fs-md)">ابدأ الحفظ من</p>' +
+      '<p class="card__sub">' + (W.state.settings.startAt
+        ? esc(W.surahByN(W.state.settings.startAt.s).name) + ' — الآية ' + arNum(W.state.settings.startAt.i)
+        : 'من أول المصحف (الفاتحة ١)') + '</p></div>' +
+      '<button class="btn btn--soft btn--sm" id="btn-start">تغيير</button></div>' +
+      '<div class="divider"></div>' +
       '<div class="row row--between"><span class="tiny">تبدأ التغييرات من الغد (خطة اليوم مثبتة)</span>' +
       '<button class="btn btn--ghost btn--sm" id="btn-reset" style="color:var(--danger)">تصفير البيانات</button></div>' +
       '</section>');
@@ -1358,6 +1402,19 @@
         W.save(); render();
       });
     });
+    $('#btn-start').addEventListener('click', function () {
+      W.openSheet('ابدأ الحفظ من', 'اختر الآية التي يبدأ منها حفظك الجديد؛ المراجعة تبقى من المحفوظ فقط.', [
+        { label: 'اختيار من المصحف', onClick: function () { location.hash = '#/mushaf'; W.toast('افتح السورة واضغط الآية ثم «ابدأ الحفظ من هذه الآية»'); } },
+        { label: 'من أول المصحف (الفاتحة ١)', onClick: function () {
+            W.state.settings.startAt = null;
+            var k = W.dateKey();
+            if (W.state.days[k]) delete W.state.days[k].plan;
+            W.save(); W.toast('عاد الحفظ من أول المصحف'); render();
+          } },
+        { label: 'إغلاق' }
+      ]);
+    });
+
     $('#btn-reset').addEventListener('click', function () {
       W.openSheet('تصفير البيانات', 'سيُحذف سجل الحفظ والسلسلة من هذا الجهاز. لا يمكن التراجع.', [
         { label: 'لا، رجوع' },
