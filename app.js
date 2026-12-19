@@ -493,12 +493,15 @@
     var refRange = fresh.length ? W.refLabel(fresh[0]) + ' — ' + W.refLabel(fresh[fresh.length - 1]) : '—';
     var mand = h('<section class="card">' +
       '<div class="card__head"><div><h2 class="card__title">الورد الإجباري</h2>' +
-      '<p class="card__sub">' + (plan.complete ? 'ختمت المصحف كاملًا — بارك الله فيك' : 'حفظ جديد: ' + esc(refRange)) + '</p></div>' +
+      '<p class="card__sub">' + (done ? 'ورد اليوم مكتمل — بارك الله فيك'
+        : (plan.complete ? 'ختمت المصحف كاملًا — بارك الله فيك' : 'حفظ جديد: ' + esc(refRange))) + '</p></div>' +
       (done ? '<span class="chip chip--ok">✓ تم</span>' : '<span class="chip chip--gold">مطلوب اليوم</span>') + '</div>' +
-      '<div class="bar"><div class="bar__fill" style="width:' + Math.round(pct * 100) + '%"></div></div>' +
+      '<div class="bar"><div class="bar__fill" style="width:' + (done ? 100 : Math.round(pct * 100)) + '%"></div></div>' +
       '<div class="row row--between" style="margin-top:12px">' +
-      '<span class="tiny">' + arNum(doneFreshCount(plan)) + ' من ' + arNum(fresh.length) + ' آيات جديدة' +
-      (r.reviewDone ? ' · المراجعة تمت' : ' · المراجعة متبقية') + '</span>' +
+      '<span class="tiny">' + (done
+        ? 'السلسلة: ' + arNum(st) + ' يوم · ورد الساعات: ' + arNum(slots) + '/' + arNum(W.SLOT_DEFS.length)
+        : arNum(doneFreshCount(plan)) + ' من ' + arNum(fresh.length) + ' آيات جديدة' +
+          (r.reviewDone ? ' · المراجعة تمت' : ' · المراجعة متبقية')) + '</span>' +
       '<a class="btn ' + (done ? 'btn--soft' : 'btn--primary') + '" href="#/wird">' + (done ? 'مراجعة الورد' : 'ابدأ الورد') + '</a>' +
       '</div></section>');
     root.appendChild(mand);
